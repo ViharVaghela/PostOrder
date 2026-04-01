@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Procurement Control Tower · CPO Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&family=DM+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg: #0d0f14;
+  --bg2: #13161e;
+  --bg3: #1a1e28;
+  --bg4: #21263380;
+  --border: #ffffff12;
+  --border2: #ffffff20;
+  --text: #e8eaf0;
+  --text2: #8b90a0;
+  --text3: #555b6e;
+  --red: #f04f59;
+  --red-bg: #f04f5915;
+  --red-border: #f04f5930;
+  --amber: #f5a623;
+  --amber-bg: #f5a62315;
+  --amber-border: #f5a62330;
+  --green: #34c77b;
+  --green-bg: #34c77b15;
+  --green-border: #34c77b30;
+  --blue: #4d9eff;
+  --blue-bg: #4d9eff15;
+  --blue-border: #4d9eff30;
+  --purple: #9b6dff;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --font: 'DM Sans', sans-serif;
+  --mono: 'DM Mono', monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 14px; }
+body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+/* ── LAYOUT ── */
+.app { display: flex; flex-direction: column; height: 100vh; }
+
+/* ── TOPBAR ── */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 20px; height: 52px; background: var(--bg2);
+  border-bottom: 1px solid var(--border); flex-shrink: 0; z-index: 100;
+}
+.topbar-left { display: flex; align-items: center; gap: 14px; }
+.logo { display: flex; align-items: center; gap: 8px; }
+.logo-icon { width: 28px; height: 28px; background: linear-gradient(135deg, var(--blue), var(--purple)); border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+.logo-text { font-size: 13px; font-weight: 600; letter-spacing: -.2px; color: var(--text); }
+.logo-sub { font-size: 11px; color: var(--text3); font-weight: 400; }
+.divider-v { width: 1px; height: 22px; background: var(--border); }
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+.upload-btn {
+  display: flex; align-items: center; gap: 6px; padding: 6px 12px;
+  background: var(--blue-bg); border: 1px solid var(--blue-border);
+  color: var(--blue); border-radius: 7px; font-size: 12px; font-family: var(--font);
+  font-weight: 500; cursor: pointer; transition: all .2s;
+}
+.upload-btn:hover { background: #4d9eff25; }
+.ask-btn {
+  display: flex; align-items: center; gap: 6px; padding: 6px 14px;
+  background: linear-gradient(135deg, #9b6dff20, #4d9eff20);
+  border: 1px solid #9b6dff40; color: #c4a6ff; border-radius: 7px;
+  font-size: 12px; font-family: var(--font); font-weight: 500; cursor: pointer; transition: all .2s;
+}
+.ask-btn:hover { background: linear-gradient(135deg, #9b6dff30, #4d9eff30); }
+.data-badge { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text3); }
+.data-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); }
+
+/* ── BODY ── */
+.body { display: flex; flex: 1; overflow: hidden; }
+
+/* ── SIDEBAR ── */
+.sidebar {
+  width: 52px; background: var(--bg2); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; align-items: center; padding: 12px 0; gap: 4px; flex-shrink: 0;
+}
+.nav-item {
+  width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: all .2s; color: var(--text3); font-size: 15px; position: relative;
+}
+.nav-item:hover { background: var(--bg4); color: var(--text2); }
+.nav-item.active { background: var(--blue-bg); color: var(--blue); }
+.nav-item .tooltip {
+  position: absolute; left: 46px; background: var(--bg3); border: 1px solid var(--border2);
+  color: var(--text); padding: 4px 8px; border-radius: 5px; font-size: 11px; white-space: nowrap;
+  pointer-events: none; opacity: 0; transition: opacity .15s; z-index: 200;
+}
+.nav-item:hover .tooltip { opacity: 1; }
+
+/* ── MAIN CONTENT ── */
+.main { flex: 1; overflow-y: auto; background: var(--bg); }
+
+/* ── FILTERS BAR ── */
+.filters-bar {
+  display: flex; align-items: center; gap: 8px; padding: 10px 20px;
+  background: var(--bg2); border-bottom: 1px solid var(--border); flex-wrap: wrap;
+}
+.filter-label { font-size: 11px; color: var(--text3); font-weight: 500; margin-right: 4px; }
+.filter-select {
+  padding: 4px 10px; background: var(--bg3); border: 1px solid var(--border);
+  color: var(--text2); border-radius: 6px; font-size: 11px; font-family: var(--font); cursor: pointer;
+  transition: border-color .2s;
+}
+.filter-select:focus { outline: none; border-color: var(--blue-border); }
+.filter-select option { background: var(--bg3); }
+.filter-reset {
+  margin-left: auto; padding: 4px 10px; background: transparent; border: 1px solid var(--border);
+  color: var(--text3); border-radius: 6px; font-size: 11px; font-family: var(--font); cursor: pointer;
+  transition: all .2s;
+}
+.filter-reset:hover { border-color: var(--red-border); color: var(--red); }
+
+/* ── PAGE CONTENT ── */
+.page { display: none; padding: 16px 20px; }
+.page.active { display: block; }
+
+/* ── KPI GRID ── */
+.kpi-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 14px; }
+.kpi-card {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 14px 16px; position: relative; overflow: hidden; transition: border-color .2s;
+}
+.kpi-card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; }
+.kpi-card.green::before { background: var(--green); }
+.kpi-card.red::before { background: var(--red); }
+.kpi-card.amber::before { background: var(--amber); }
+.kpi-card.blue::before { background: var(--blue); }
+.kpi-card.purple::before { background: var(--purple); }
+.kpi-card.teal::before { background: #00d4aa; }
+.kpi-label { font-size: 10px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+.kpi-val { font-size: 22px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.kpi-val.green { color: var(--green); }
+.kpi-val.red { color: var(--red); }
+.kpi-val.amber { color: var(--amber); }
+.kpi-val.blue { color: var(--blue); }
+.kpi-sub { font-size: 10px; color: var(--text3); margin-top: 4px; }
+.kpi-trend { font-size: 10px; margin-top: 3px; }
+.kpi-trend.up { color: var(--green); }
+.kpi-trend.down { color: var(--red); }
+
+/* ── CHARTS GRID ── */
+.charts-row { display: grid; gap: 10px; margin-bottom: 10px; }
+.charts-row.col2 { grid-template-columns: 1fr 1fr; }
+.charts-row.col3 { grid-template-columns: 1fr 1fr 1fr; }
+.charts-row.col23 { grid-template-columns: 2fr 3fr; }
+.charts-row.col32 { grid-template-columns: 3fr 2fr; }
+.chart-card {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; overflow: hidden;
+}
+.chart-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.chart-title { font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: .06em; }
+.chart-badge { font-size: 10px; padding: 2px 8px; border-radius: 20px; font-weight: 500; }
+.badge-red { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+.badge-green { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+.badge-amber { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+.badge-blue { background: var(--blue-bg); color: var(--blue); border: 1px solid var(--blue-border); }
+.chart-canvas-wrap { position: relative; }
+
+/* ── HEATMAP ── */
+.heatmap-wrap { overflow-x: auto; }
+.heatmap-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.heatmap-table th { padding: 6px 10px; text-align: center; color: var(--text3); font-weight: 500; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
+.heatmap-table td { padding: 5px 8px; text-align: center; border: 1px solid var(--border); font-variant-numeric: tabular-nums; font-size: 11px; font-weight: 500; border-radius: 4px; }
+.hm-h { background: #f04f591a; color: #f04f59; }
+.hm-m { background: #f5a6231a; color: #f5a623; }
+.hm-l { background: #34c77b1a; color: #34c77b; }
+.hm-n { background: var(--bg3); color: var(--text3); }
+.hm-plant { text-align: left !important; font-weight: 500; color: var(--text2); background: var(--bg3) !important; }
+
+/* ── TABLE ── */
+.table-wrap { overflow-x: auto; border-radius: var(--radius); }
+.data-table { width: 100%; border-collapse: collapse; font-size: 11.5px; white-space: nowrap; }
+.data-table thead th {
+  padding: 9px 12px; text-align: left; background: var(--bg3); color: var(--text3);
+  font-weight: 500; font-size: 10px; text-transform: uppercase; letter-spacing: .05em;
+  border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 1; cursor: pointer;
+}
+.data-table thead th:hover { color: var(--text2); }
+.data-table tbody tr { border-bottom: 1px solid var(--border); transition: background .15s; }
+.data-table tbody tr:hover { background: var(--bg4); }
+.data-table tbody td { padding: 8px 12px; color: var(--text2); font-variant-numeric: tabular-nums; }
+.row-high { background: #f04f590a !important; }
+.row-med { background: #f5a6230a !important; }
+.risk-tag { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 10px; font-weight: 600; }
+.risk-h { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+.risk-m { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+.risk-l { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+.status-tag { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 10px; font-weight: 500; }
+.status-open { background: var(--amber-bg); color: var(--amber); }
+.status-closed { background: var(--green-bg); color: var(--green); }
+.status-partial { background: var(--blue-bg); color: var(--blue); }
+.status-delay { background: var(--red-bg); color: var(--red); }
+.status-ontime { background: var(--green-bg); color: var(--green); }
+
+/* ── SECTION HEADER ── */
+.section-hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.section-title { font-size: 13px; font-weight: 600; color: var(--text); }
+.section-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+/* ── MINI BAR ── */
+.mini-bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.mini-bar-label { width: 88px; font-size: 11px; color: var(--text2); text-align: right; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; }
+.mini-bar-track { flex: 1; height: 16px; background: var(--bg3); border-radius: 4px; overflow: hidden; }
+.mini-bar-fill { height: 100%; border-radius: 4px; display: flex; align-items: center; padding-left: 7px; }
+.mini-bar-num { font-size: 10px; font-weight: 600; color: rgba(255,255,255,.75); font-family: var(--mono); }
+.mini-bar-val { width: 60px; font-size: 10px; color: var(--text3); font-family: var(--mono); text-align: right; flex-shrink: 0; }
+
+/* ── DONUT LEGEND ── */
+.donut-wrap { display: flex; align-items: center; gap: 16px; }
+.donut-legend { display: flex; flex-direction: column; gap: 8px; }
+.leg-row { display: flex; align-items: center; gap: 7px; font-size: 12px; }
+.leg-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.leg-val { font-weight: 600; font-family: var(--mono); color: var(--text); }
+.leg-sub { font-size: 10px; color: var(--text3); }
+
+/* ── MOM COMPARISON ── */
+.mom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.mom-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; }
+.mom-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.mom-row:last-child { border-bottom: none; }
+.mom-month { width: 45px; font-size: 11px; color: var(--text3); font-weight: 500; }
+.mom-bar-track { flex: 1; height: 14px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+.mom-bar-fill { height: 100%; border-radius: 3px; }
+.mom-val { width: 50px; font-size: 11px; font-family: var(--mono); color: var(--text2); text-align: right; }
+
+/* ── AI PANEL ── */
+.ai-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 500;
+  display: none; align-items: flex-end; justify-content: flex-end; padding: 20px;
+}
+.ai-overlay.open { display: flex; }
+.ai-panel {
+  width: 420px; max-height: 600px; background: var(--bg2); border: 1px solid var(--border2);
+  border-radius: 16px; display: flex; flex-direction: column;
+  box-shadow: 0 24px 64px rgba(0,0,0,.5);
+}
+.ai-header {
+  padding: 16px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;
+}
+.ai-title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.ai-icon { width: 22px; height: 22px; background: linear-gradient(135deg, #9b6dff, #4d9eff); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; }
+.ai-close { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 16px; padding: 2px 6px; border-radius: 4px; }
+.ai-close:hover { color: var(--text); background: var(--bg4); }
+.ai-messages { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.ai-msg { padding: 10px 12px; border-radius: 10px; font-size: 12px; line-height: 1.6; }
+.ai-msg.user { background: var(--blue-bg); border: 1px solid var(--blue-border); color: var(--text); align-self: flex-end; max-width: 80%; }
+.ai-msg.bot { background: var(--bg3); border: 1px solid var(--border); color: var(--text2); align-self: flex-start; max-width: 90%; }
+.ai-msg.bot strong { color: var(--text); }
+.ai-suggestions { padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 6px; }
+.ai-chip { padding: 4px 10px; background: var(--bg3); border: 1px solid var(--border2); border-radius: 20px; font-size: 10px; color: var(--text3); cursor: pointer; transition: all .2s; }
+.ai-chip:hover { border-color: var(--blue-border); color: var(--blue); }
+.ai-input-row { padding: 12px 14px; border-top: 1px solid var(--border); display: flex; gap: 8px; }
+.ai-input {
+  flex: 1; padding: 8px 12px; background: var(--bg3); border: 1px solid var(--border);
+  border-radius: 8px; color: var(--text); font-size: 12px; font-family: var(--font); outline: none;
+}
+.ai-input:focus { border-color: var(--blue-border); }
+.ai-send {
+  padding: 8px 14px; background: var(--blue); border: none; border-radius: 8px;
+  color: #fff; font-size: 12px; font-family: var(--font); cursor: pointer; font-weight: 500;
+}
+.ai-send:hover { background: #6ab2ff; }
+
+/* ── UPLOAD PANEL ── */
+.upload-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 500;
+  display: none; align-items: center; justify-content: center;
+}
+.upload-overlay.open { display: flex; }
+.upload-panel {
+  width: 480px; background: var(--bg2); border: 1px solid var(--border2);
+  border-radius: 16px; padding: 28px;
+}
+.upload-title { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+.upload-sub { font-size: 12px; color: var(--text3); margin-bottom: 20px; }
+.drop-zone {
+  border: 2px dashed var(--border2); border-radius: 10px; padding: 32px 20px;
+  text-align: center; cursor: pointer; transition: all .2s; margin-bottom: 16px;
+}
+.drop-zone:hover, .drop-zone.drag { border-color: var(--blue); background: var(--blue-bg); }
+.drop-icon { font-size: 28px; margin-bottom: 10px; }
+.drop-text { font-size: 13px; color: var(--text2); margin-bottom: 4px; }
+.drop-sub { font-size: 11px; color: var(--text3); }
+#csv-file-input { display: none; }
+.uploaded-files { max-height: 140px; overflow-y: auto; margin-bottom: 16px; }
+.file-item { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: var(--bg3); border-radius: 6px; margin-bottom: 4px; font-size: 11px; }
+.file-name { color: var(--text2); }
+.file-rows { color: var(--green); font-family: var(--mono); }
+.upload-actions { display: flex; gap: 10px; justify-content: flex-end; }
+.btn-cancel { padding: 8px 16px; background: transparent; border: 1px solid var(--border2); color: var(--text2); border-radius: 7px; font-family: var(--font); cursor: pointer; font-size: 12px; }
+.btn-load { padding: 8px 16px; background: var(--blue); border: none; border-radius: 7px; color: #fff; font-family: var(--font); cursor: pointer; font-size: 12px; font-weight: 500; }
+
+/* ── PROGRESS BAR ── */
+.progress-bar { height: 3px; background: var(--border); border-radius: 2px; margin-bottom: 14px; overflow: hidden; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, var(--blue), var(--purple)); border-radius: 2px; transition: width .4s; }
+
+/* ── FOOTER ROW ── */
+.table-footer { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; background: var(--bg3); border-top: 1px solid var(--border); border-radius: 0 0 var(--radius) var(--radius); font-size: 10px; color: var(--text3); }
+
+/* ── TOOLTIP ── */
+.value-hint { font-size: 10px; color: var(--text3); margin-top: 2px; }
+
+/* ── SCROLLABLE TABLE WRAPPER ── */
+.table-scroll { max-height: 320px; overflow-y: auto; }
+
+/* ── PAGE TAB ── */
+.page-tabs { display: flex; gap: 2px; padding: 0 20px; background: var(--bg2); border-bottom: 1px solid var(--border); }
+.page-tab {
+  padding: 10px 16px; font-size: 12px; font-weight: 500; color: var(--text3); cursor: pointer;
+  border-bottom: 2px solid transparent; transition: all .2s; display: flex; align-items: center; gap: 6px;
+}
+.page-tab:hover { color: var(--text2); }
+.page-tab.active { color: var(--blue); border-bottom-color: var(--blue); }
+.tab-dot { width: 5px; height: 5px; border-radius: 50%; }
+
+/* ── UTILITY ── */
+.flex-between { display: flex; align-items: center; justify-content: space-between; }
+.gap4 { gap: 4px; }
+.text-right { text-align: right; }
+.mono { font-family: var(--mono); }
+.mt8 { margin-top: 8px; }
+.mt12 { margin-top: 12px; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo">
+      <div class="logo-icon">⚡</div>
+      <div>
+        <div class="logo-text">Procurement Control Tower</div>
+        <div class="logo-sub">Post-Order Analytics · CPO Dashboard</div>
+      </div>
+    </div>
+    <div class="divider-v"></div>
+    <div class="data-badge">
+      <div class="data-dot"></div>
+      <span id="data-status">Mock data loaded · <span id="data-count">0</span> POs</span>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <button class="upload-btn" onclick="openUpload()">📂 Upload CSV</button>
+    <button class="ask-btn" onclick="openAI()">✦ Ask AI</button>
+  </div>
+</div>
+
+<!-- BODY -->
+<div class="body">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="nav-item active" onclick="showPage('exec')" id="nav-exec">
+      <span>📊</span><div class="tooltip">Executive Dashboard</div>
+    </div>
+    <div class="nav-item" onclick="showPage('expedite')" id="nav-expedite">
+      <span>📦</span><div class="tooltip">Expediting Control Tower</div>
+    </div>
+    <div class="nav-item" onclick="showPage('vendor')" id="nav-vendor">
+      <span>🏭</span><div class="tooltip">Vendor Performance</div>
+    </div>
+    <div class="nav-item" onclick="showPage('finance')" id="nav-finance">
+      <span>💰</span><div class="tooltip">Financial Exposure</div>
+    </div>
+    <div class="nav-item" onclick="showPage('action')" id="nav-action">
+      <span>⚡</span><div class="tooltip">Action Dashboard</div>
+    </div>
+    <div class="nav-item" onclick="showPage('mom')" id="nav-mom">
+      <span>📈</span><div class="tooltip">Month-on-Month</div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main" id="main-content">
+
+    <!-- FILTERS BAR -->
+    <div class="filters-bar">
+      <span class="filter-label">Filters:</span>
+      <select class="filter-select" id="f-plant" onchange="applyFilters()"><option value="">All Plants</option></select>
+      <select class="filter-select" id="f-vendor" onchange="applyFilters()"><option value="">All Vendors</option></select>
+      <select class="filter-select" id="f-buyer" onchange="applyFilters()"><option value="">All Buyers</option></select>
+      <select class="filter-select" id="f-hod" onchange="applyFilters()"><option value="">All HODs</option></select>
+      <select class="filter-select" id="f-matgrp" onchange="applyFilters()"><option value="">All Material Groups</option></select>
+      <select class="filter-select" id="f-capex" onchange="applyFilters()">
+        <option value="">Capex + Opex</option>
+        <option value="Capex">Capex</option>
+        <option value="Opex">Opex</option>
+      </select>
+      <select class="filter-select" id="f-risk" onchange="applyFilters()">
+        <option value="">All Risk Levels</option>
+        <option value="High">High Risk</option>
+        <option value="Medium">Medium Risk</option>
+        <option value="Low">Low Risk</option>
+      </select>
+      <select class="filter-select" id="f-month" onchange="applyFilters()"><option value="">All Months</option></select>
+      <button class="filter-reset" onclick="resetFilters()">↺ Reset</button>
+    </div>
+
+    <!-- TABS -->
+    <div class="page-tabs">
+      <div class="page-tab active" onclick="showPage('exec')" id="tab-exec">
+        <div class="tab-dot" style="background:var(--blue)"></div> Executive
+      </div>
+      <div class="page-tab" onclick="showPage('expedite')" id="tab-expedite">
+        <div class="tab-dot" style="background:var(--amber)"></div> Expediting
+      </div>
+      <div class="page-tab" onclick="showPage('vendor')" id="tab-vendor">
+        <div class="tab-dot" style="background:var(--green)"></div> Vendor
+      </div>
+      <div class="page-tab" onclick="showPage('finance')" id="tab-finance">
+        <div class="tab-dot" style="background:var(--red)"></div> Financial
+      </div>
+      <div class="page-tab" onclick="showPage('action')" id="tab-action">
+        <div class="tab-dot" style="background:var(--purple)"></div> Action
+      </div>
+      <div class="page-tab" onclick="showPage('mom')" id="tab-mom">
+        <div class="tab-dot" style="background:#00d4aa"></div> MoM Compare
+      </div>
+    </div>
+
+    <!-- ═══ PAGE 1: EXECUTIVE ═══ -->
+    <div class="page active" id="page-exec">
+      <!-- KPIs -->
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <!-- Row 1: Trend + Ageing -->
+      <div class="charts-row col2">
+        <div class="chart-card">
+          <div class="chart-header">
+            <span class="chart-title">📈 Delivery Trend — OTD % vs Overdue %</span>
+          </div>
+          <div class="chart-canvas-wrap" style="height:160px">
+            <canvas id="chart-trend"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header">
+            <span class="chart-title">⏱ Ageing Bucket Analysis</span>
+            <span class="chart-badge badge-red" id="ageing-total-badge"></span>
+          </div>
+          <div id="ageing-bars"></div>
+        </div>
+      </div>
+
+      <!-- Row 2: Top Vendors + Heatmap -->
+      <div class="charts-row col23">
+        <div class="chart-card">
+          <div class="chart-header">
+            <span class="chart-title">🚨 Top Risk Vendors — Overdue Value</span>
+          </div>
+          <div id="vendor-risk-bars"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header">
+            <span class="chart-title">🗺 Plant-wise Risk Heatmap — Pending Value (₹L)</span>
+          </div>
+          <div class="heatmap-wrap">
+            <table class="heatmap-table" id="heatmap-table"></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Table -->
+      <div class="chart-card">
+        <div class="chart-header">
+          <span class="chart-title">⚡ Action Table — PO-level Risk Detail</span>
+          <span id="exec-table-count" class="chart-badge badge-blue"></span>
+        </div>
+        <div class="table-scroll">
+          <div class="table-wrap">
+            <table class="data-table" id="exec-table">
+              <thead>
+                <tr>
+                  <th onclick="sortTable('exec-table',0)">PO No ↕</th>
+                  <th onclick="sortTable('exec-table',1)">Vendor ↕</th>
+                  <th onclick="sortTable('exec-table',2)">Plant</th>
+                  <th onclick="sortTable('exec-table',3)">Material</th>
+                  <th onclick="sortTable('exec-table',4)">Del. Date ↕</th>
+                  <th onclick="sortTable('exec-table',5)">Ageing ↕</th>
+                  <th onclick="sortTable('exec-table',6)">Delay Days ↕</th>
+                  <th onclick="sortTable('exec-table',7)">Pending Value ↕</th>
+                  <th onclick="sortTable('exec-table',8)">Status</th>
+                  <th>Risk</th>
+                </tr>
+              </thead>
+              <tbody id="exec-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="table-footer">
+          <span id="exec-table-footer"></span>
+          <span>Click column headers to sort</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ PAGE 2: EXPEDITING ═══ -->
+    <div class="page" id="page-expedite">
+      <div class="section-hdr">
+        <div>
+          <div class="section-title">Expediting Control Tower</div>
+          <div class="section-sub">Open order tracking, ageing, and upcoming risk management</div>
+        </div>
+      </div>
+      <div class="charts-row col3" style="margin-bottom:10px">
+        <div class="chart-card">
+          <div class="chart-header"><span class="chart-title">📊 Order Status Split</span></div>
+          <div class="donut-wrap">
+            <div style="width:120px;height:120px;flex-shrink:0"><canvas id="chart-donut"></canvas></div>
+            <div class="donut-legend" id="donut-legend"></div>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header"><span class="chart-title">📦 Upcoming Due Orders</span></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="kpi-card amber"><div class="kpi-label">Next 7 Days</div><div class="kpi-val amber" id="due7"></div><div class="kpi-sub" id="due7v"></div></div>
+            <div class="kpi-card red"><div class="kpi-label">Next 15 Days</div><div class="kpi-val red" id="due15"></div><div class="kpi-sub" id="due15v"></div></div>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header"><span class="chart-title">⏳ Ageing Distribution</span></div>
+          <div style="height:130px"><canvas id="chart-ageing"></canvas></div>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header">
+          <span class="chart-title">📋 Detailed PO Table — Expediting View</span>
+          <span id="exp-count" class="chart-badge badge-blue"></span>
+        </div>
+        <div class="table-scroll">
+          <div class="table-wrap">
+            <table class="data-table" id="exp-table">
+              <thead><tr>
+                <th>PO No</th><th>Vendor</th><th>Plant</th><th>Material</th>
+                <th>Category</th><th>Buyer</th><th>Del. Date</th>
+                <th>Ageing</th><th>Delay</th><th>Pend. Qty</th><th>Pend. Value</th><th>Status</th>
+              </tr></thead>
+              <tbody id="exp-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ PAGE 3: VENDOR ═══ -->
+    <div class="page" id="page-vendor">
+      <div class="section-hdr">
+        <div>
+          <div class="section-title">Vendor Performance Analysis</div>
+          <div class="section-sub">Supplier reliability, delivery performance, and risk scoring</div>
+        </div>
+      </div>
+      <div class="kpi-grid" id="vendor-kpi-grid" style="grid-template-columns:repeat(4,1fr)"></div>
+      <div class="charts-row col2" style="margin-top:10px">
+        <div class="chart-card">
+          <div class="chart-header"><span class="chart-title">🏆 Top Performers — OTD %</span></div>
+          <div id="vendor-top-bars"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header"><span class="chart-title">⚠️ Bottom Performers — OTD %</span></div>
+          <div id="vendor-bot-bars"></div>
+        </div>
+      </div>
+      <div class="charts-row col2" style="margin-top:10px">
+        <div class="chart-card">
+          <div class="chart-header"><span class="chart-title">🌍 Country Performance — OTD %</span></div>
+          <div id="country-bars"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header"><span class="chart-title">📊 Vendor OTD Scatter</span></div>
+          <div style="height:200px"><canvas id="chart-scatter"></canvas></div>
+        </div>
+      </div>
+      <div class="chart-card mt12">
+        <div class="chart-header"><span class="chart-title">📋 Vendor Detail Table</span></div>
+        <div class="table-wrap">
+          <table class="data-table" id="vendor-table">
+            <thead><tr>
+              <th>Vendor</th><th>Country</th><th>OTD %</th><th>Avg Delay</th>
+              <th>Orders</th><th>Overdue Value</th><th>Risk Score</th>
+            </tr></thead>
+            <tbody id="vendor-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ PAGE 4: FINANCE ═══ -->
+    <div class="page" id="page-finance">
+      <div class="section-hdr">
+        <div>
+          <div class="section-title">Financial Exposure Dashboard</div>
+          <div class="section-sub">PO value tracking, overdue exposure, Capex vs Opex analysis</div>
+        </div>
+      </div>
+      <div class="kpi-grid" id="fin-kpi-grid" style="grid-template-columns:repeat(4,1fr)"></div>
+      <div class="charts-row col2 mt12">
+        <div class="chart-card">
+          <div class="chart-header"><span class="chart-title">📊 Received vs Pending — Monthly (₹ Cr)</span></div>
+          <div style="height:200px"><canvas id="chart-fin-stacked"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header"><span class="chart-title">📉 Overdue Value Trend (₹ Cr)</span></div>
+          <div style="height:200px"><canvas id="chart-overdue-trend"></canvas></div>
+        </div>
+      </div>
+      <div class="charts-row col2 mt12">
+        <div class="chart-card">
+          <div class="chart-header"><span class="chart-title">🏗 Capex vs Opex — Delay Analysis</span></div>
+          <div id="capex-bars"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header"><span class="chart-title">🚨 High-Value Delayed Orders</span></div>
+          <div class="table-wrap">
+            <table class="data-table" id="fin-table">
+              <thead><tr><th>PO No</th><th>Vendor</th><th>Category</th><th>Delay</th><th>Value (₹)</th><th>Type</th></tr></thead>
+              <tbody id="fin-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ PAGE 5: ACTION ═══ -->
+    <div class="page" id="page-action">
+      <div class="section-hdr">
+        <div>
+          <div class="section-title">Action Dashboard — Daily Expediting Sheet</div>
+          <div class="section-sub">Operational working sheet for procurement and expediting teams</div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px" id="action-kpi-row"></div>
+      <div class="chart-card">
+        <div class="chart-header">
+          <span class="chart-title">⚡ Full Action Table</span>
+          <span id="action-count" class="chart-badge badge-blue"></span>
+        </div>
+        <div class="table-scroll" style="max-height:420px">
+          <div class="table-wrap">
+            <table class="data-table" id="action-table">
+              <thead><tr>
+                <th>PO No</th><th>Vendor</th><th>Plant</th><th>Material</th>
+                <th>Category</th><th>Buyer</th><th>HOD</th>
+                <th>Del. Date</th><th>Ageing</th><th>Delay</th>
+                <th>Pend. Qty</th><th>Pend. Value</th><th>Risk</th><th>Action</th>
+              </tr></thead>
+              <tbody id="action-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="table-footer">
+          <span id="action-footer"></span>
+          <span>Red = High Risk · Amber = Medium · Green = Low/On-Track</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ PAGE 6: MoM ═══ -->
+    <div class="page" id="page-mom">
+      <div class="section-hdr">
+        <div>
+          <div class="section-title">Month-on-Month Comparison</div>
+          <div class="section-sub">Performance trends across months — OTD, overdue exposure, vendor and plant analysis</div>
+        </div>
+      </div>
+      <div class="charts-row col2">
+        <div class="chart-card">
+          <div class="chart-header"><span class="chart-title">📊 OTD % — Month Comparison</span></div>
+          <div id="mom-otd-bars"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header"><span class="chart-title">💸 Overdue Value — Month Comparison (₹ Cr)</span></div>
+          <div id="mom-overdue-bars"></div>
+        </div>
+      </div>
+      <div class="charts-row col2 mt12">
+        <div class="chart-card">
+          <div class="chart-header"><span class="chart-title">🏭 Vendor OTD % — Top 5 by Month</span></div>
+          <div style="height:220px"><canvas id="chart-mom-vendor"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header"><span class="chart-title">🏗 Plant Overdue Value — by Month (₹ Cr)</span></div>
+          <div style="height:220px"><canvas id="chart-mom-plant"></canvas></div>
+        </div>
+      </div>
+      <div class="chart-card mt12">
+        <div class="chart-header"><span class="chart-title">📋 Monthly Summary Table</span></div>
+        <div class="table-wrap">
+          <table class="data-table" id="mom-table">
+            <thead><tr>
+              <th>Month</th><th>Total POs</th><th>OTD %</th><th>Overdue %</th>
+              <th>Open Value (₹Cr)</th><th>Overdue Value (₹Cr)</th><th>Avg Delay (Days)</th><th>Trend</th>
+            </tr></thead>
+            <tbody id="mom-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /body -->
+</div><!-- /app -->
+
+<!-- UPLOAD PANEL -->
+<div class="upload-overlay" id="upload-overlay">
+  <div class="upload-panel">
+    <div class="upload-title">📂 Upload Procurement Data</div>
+    <div class="upload-sub">Upload CSV files with procurement PO data. Multiple files supported for historical tracking.</div>
+    <div class="drop-zone" id="drop-zone" onclick="document.getElementById('csv-file-input').click()"
+      ondragover="event.preventDefault();this.classList.add('drag')"
+      ondragleave="this.classList.remove('drag')"
+      ondrop="handleDrop(event)">
+      <div class="drop-icon">📄</div>
+      <div class="drop-text">Drop CSV files here or click to browse</div>
+      <div class="drop-sub">Supports: PO No, Vendor, Plant, Material, Delivery Date, Ageing fields</div>
+    </div>
+    <input type="file" id="csv-file-input" accept=".csv" multiple onchange="handleFiles(this.files)">
+    <div class="uploaded-files" id="uploaded-files-list"></div>
+    <div class="upload-actions">
+      <button class="btn-cancel" onclick="closeUpload()">Cancel</button>
+      <button class="btn-load" onclick="loadUploadedData()">Load Data & Refresh</button>
+    </div>
+  </div>
+</div>
+
+<!-- AI PANEL -->
+<div class="ai-overlay" id="ai-overlay">
+  <div class="ai-panel">
+    <div class="ai-header">
+      <div class="ai-title"><div class="ai-icon">✦</div> Ask AI · Procurement Analyst</div>
+      <button class="ai-close" onclick="closeAI()">✕</button>
+    </div>
+    <div class="ai-messages" id="ai-messages">
+      <div class="ai-msg bot">Hello! I'm your AI procurement analyst. Ask me anything about your PO data — vendor risks, overdue values, plant performance, or specific orders.</div>
+    </div>
+    <div class="ai-suggestions" id="ai-suggestions">
+      <span class="ai-chip" onclick="askAI('Which vendor has the highest delay?')">Highest delay vendor?</span>
+      <span class="ai-chip" onclick="askAI('Total overdue value by plant?')">Overdue by plant?</span>
+      <span class="ai-chip" onclick="askAI('Top 5 risky POs?')">Top 5 risky POs?</span>
+      <span class="ai-chip" onclick="askAI('Overall OTD performance summary?')">OTD summary?</span>
+      <span class="ai-chip" onclick="askAI('Which material group has most delays?')">Material group delays?</span>
+    </div>
+    <div class="ai-input-row">
+      <input class="ai-input" id="ai-input" placeholder="Ask a question about your data..." onkeydown="if(event.key==='Enter')sendAI()">
+      <button class="ai-send" onclick="sendAI()">Send</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// DATA GENERATION
+// ═══════════════════════════════════════════════════
+const VENDORS = [
+  {code:'V001',name:'Bharat Hydraulics Ltd',country:'India'},
+  {code:'V002',name:'Siemens AG',country:'Germany'},
+  {code:'V003',name:'Bosch Electrical',country:'Germany'},
+  {code:'V004',name:'Shenzhen ElecCo',country:'China'},
+  {code:'V005',name:'Tata Components',country:'India'},
+  {code:'V006',name:'Parker Hannifin',country:'USA'},
+  {code:'V007',name:'Taiwan Precision',country:'Taiwan'},
+  {code:'V008',name:'Mahindra Castings',country:'India'},
+  {code:'V009',name:'Emerson Controls',country:'USA'},
+  {code:'V010',name:'Larsen & Allied',country:'India'},
+  {code:'V011',name:'ABB Industries',country:'Switzerland'},
+  {code:'V012',name:'Kirloskar Pumps',country:'India'}
+];
+const PLANTS = [
+  {code:'P01',name:'Pune'},
+  {code:'P02',name:'Mumbai'},
+  {code:'P03',name:'Chennai'},
+  {code:'P04',name:'Ahmedabad'},
+  {code:'P05',name:'Nagpur'},
+  {code:'P06',name:'Bengaluru'}
+];
+const BUYERS = ['Rajesh Kumar','Priya Sharma','Anil Mehta','Sunita Rao','Deepak Patel'];
+const HODS = ['VP-Operations','GM-Production','Head-Engineering','Director-Supply Chain'];
+const MAT_GROUPS = ['Mechanical','Electrical','Instruments','Capex Equipment','Consumables','Raw Material','Services'];
+const MATERIALS = [
+  'Hydraulic Pump','Control Panel','Motor Assembly','Bearing Set','Gasket Kit','Conveyor Belt',
+  'Switch Gear','Valve Assembly','PLC Controller','Heat Exchanger','Compressor Unit',
+  'Transformer 11KV','Sensor Module','Drive System','Pressure Vessel','Coupling Assembly',
+  'Pipeline Fittings','Safety Relief Valve','VFD Drive','Hydraulic Cylinder'
+];
+const UOMS = ['EA','SET','KG','MT','LTR','NO','M'];
+
+function rnd(a,b){return Math.floor(Math.random()*(b-a+1))+a;}
+function choice(arr){return arr[Math.floor(Math.random()*arr.length)];}
+function fmt2(n){return n.toFixed(2);}
+
+function addDays(d,n){let r=new Date(d);r.setDate(r.getDate()+n);return r;}
+function fmtDate(d){return d.toISOString().split('T')[0];}
+function monthLabel(d){return new Date(d).toLocaleDateString('en-IN',{month:'short',year:'2-digit'});}
+
+let allData = [];
+let filteredData = [];
+let uploadedFiles = [];
+let chartInstances = {};
+
+function generateMockData(n=300){
+  const data=[];
+  const today=new Date('2025-02-08');
+  for(let i=0;i<n;i++){
+    const vendor=choice(VENDORS);
+    const plant=choice(PLANTS);
+    const mat=choice(MATERIALS);
+    const matGrp=choice(MAT_GROUPS);
+    const buyer=choice(BUYERS);
+    const hod=choice(HODS);
+    const uom=choice(UOMS);
+    const poDate=addDays(today,-rnd(10,180));
+    const rawDue=addDays(today,rnd(-60,30));
+    const delDue=rnd(-60,30);
+    const orderQty=rnd(2,200);
+    const unitPrice=rnd(5000,500000);
+    const poValue=orderQty*unitPrice;
+    const rcvPct=Math.random();
+    const rcvQty=Math.floor(orderQty*rcvPct);
+    const rcvValue=rcvQty*unitPrice;
+    const pendQty=orderQty-rcvQty;
+    const pendValue=pendQty*unitPrice;
+    let status='Fully Open';
+    if(rcvQty===orderQty) status='Closed';
+    else if(rcvQty>0) status='Partially Open';
+    const isDelayed=delDue<0 && status!=='Closed';
+    const deliveryStatus=isDelayed?'Delayed':'On-Time';
+    const ageingDays=isDelayed?Math.abs(delDue):0;
+    const capex=matGrp==='Capex Equipment'?'Capex':'Opex';
+    const grnDate=rcvQty>0?fmtDate(addDays(rawDue,-rnd(0,5))):null;
+    let risk='Low';
+    if(ageingDays>30||pendValue>2000000) risk='High';
+    else if(ageingDays>7||pendValue>500000) risk='Medium';
+    data.push({
+      poNo:'PO-'+String(4500180000+i),
+      poDate:fmtDate(poDate),
+      poDeliveryDate:fmtDate(rawDue),
+      materialCode:'MAT-'+String(10000+i).slice(-5),
+      materialDesc:mat,
+      orderQty,uom,unitPrice,
+      poValue,
+      rcvQty,
+      rcvValue,
+      grnDate,
+      pendQty,
+      pendValue,
+      orderStatus:status,
+      grnMonth:grnDate?monthLabel(grnDate):'—',
+      poMonth:monthLabel(poDate),
+      materialGroup:matGrp,
+      vendorCode:vendor.code,
+      vendorName:vendor.name,
+      vendorCountry:vendor.country,
+      plantCode:plant.code,
+      plantName:plant.name,
+      buyerName:buyer,
+      hodName:hod,
+      deliveryDueAgeing:delDue,
+      deliveryStatus,
+      ageingDays,
+      capexOpex:capex,
+      riskTag:risk
+    });
+  }
+  return data;
+}
+
+// ═══════════════════════════════════════════════════
+// FILTER LOGIC
+// ═══════════════════════════════════════════════════
+function populateFilters(){
+  const plants=[...new Set(allData.map(d=>d.plantName))].sort();
+  const vendors=[...new Set(allData.map(d=>d.vendorName))].sort();
+  const buyers=[...new Set(allData.map(d=>d.buyerName))].sort();
+  const hods=[...new Set(allData.map(d=>d.hodName))].sort();
+  const matGrps=[...new Set(allData.map(d=>d.materialGroup))].sort();
+  const months=[...new Set(allData.map(d=>d.poMonth))].sort();
+  fillSelect('f-plant',plants,'All Plants');
+  fillSelect('f-vendor',vendors,'All Vendors');
+  fillSelect('f-buyer',buyers,'All Buyers');
+  fillSelect('f-hod',hods,'All HODs');
+  fillSelect('f-matgrp',matGrps,'All Material Groups');
+  fillSelect('f-month',months,'All Months');
+}
+function fillSelect(id,opts,def){
+  const el=document.getElementById(id);
+  const cur=el.value;
+  el.innerHTML=`<option value="">${def}</option>`;
+  opts.forEach(o=>{const opt=document.createElement('option');opt.value=o;opt.textContent=o;if(o===cur)opt.selected=true;el.appendChild(opt);});
+}
+function applyFilters(){
+  const plant=document.getElementById('f-plant').value;
+  const vendor=document.getElementById('f-vendor').value;
+  const buyer=document.getElementById('f-buyer').value;
+  const hod=document.getElementById('f-hod').value;
+  const matGrp=document.getElementById('f-matgrp').value;
+  const capex=document.getElementById('f-capex').value;
+  const risk=document.getElementById('f-risk').value;
+  const month=document.getElementById('f-month').value;
+  filteredData=allData.filter(d=>{
+    if(plant&&d.plantName!==plant) return false;
+    if(vendor&&d.vendorName!==vendor) return false;
+    if(buyer&&d.buyerName!==buyer) return false;
+    if(hod&&d.hodName!==hod) return false;
+    if(matGrp&&d.materialGroup!==matGrp) return false;
+    if(capex&&d.capexOpex!==capex) return false;
+    if(risk&&d.riskTag!==risk) return false;
+    if(month&&d.poMonth!==month) return false;
+    return true;
+  });
+  renderAll();
+}
+function resetFilters(){
+  ['f-plant','f-vendor','f-buyer','f-hod','f-matgrp','f-capex','f-risk','f-month'].forEach(id=>{document.getElementById(id).value='';});
+  filteredData=[...allData];
+  renderAll();
+}
+
+// ═══════════════════════════════════════════════════
+// METRICS
+// ═══════════════════════════════════════════════════
+function getMetrics(data){
+  const open=data.filter(d=>d.orderStatus!=='Closed');
+  const delayed=data.filter(d=>d.deliveryStatus==='Delayed'&&d.orderStatus!=='Closed');
+  const ontime=data.filter(d=>d.deliveryStatus==='On-Time'||d.orderStatus==='Closed');
+  const total=data.length;
+  const otdPct=total>0?(ontime.length/total*100):0;
+  const overduePct=total>0?(delayed.length/total*100):0;
+  const openExp=open.reduce((s,d)=>s+d.pendValue,0);
+  const overdueVal=delayed.reduce((s,d)=>s+d.pendValue,0);
+  const today=new Date();
+  const due7=open.filter(d=>{const dt=new Date(d.poDeliveryDate);return dt>=today&&dt<=addDays(today,7);});
+  return {open,delayed,ontime,total,otdPct,overduePct,openExp,overdueVal,due7};
+}
+function fmtCr(v){return v>=10000000?'₹'+(v/10000000).toFixed(2)+'Cr':v>=100000?'₹'+(v/100000).toFixed(1)+'L':'₹'+Math.round(v).toLocaleString('en-IN');}
+function fmtL(v){return '₹'+(v/100000).toFixed(1)+'L';}
+
+// ═══════════════════════════════════════════════════
+// RENDER EXECUTIVE
+// ═══════════════════════════════════════════════════
+function renderKPIs(){
+  const m=getMetrics(filteredData);
+  document.getElementById('kpi-grid').innerHTML=`
+    <div class="kpi-card green"><div class="kpi-label">On-Time Delivery %</div><div class="kpi-val green">${m.otdPct.toFixed(1)}%</div><div class="kpi-sub">${m.ontime.length} of ${m.total} POs</div></div>
+    <div class="kpi-card red"><div class="kpi-label">Overdue %</div><div class="kpi-val red">${m.overduePct.toFixed(1)}%</div><div class="kpi-sub">${m.delayed.length} overdue POs</div></div>
+    <div class="kpi-card blue"><div class="kpi-label">Total Open POs</div><div class="kpi-val blue">${m.open.length}</div><div class="kpi-sub">Active purchase orders</div></div>
+    <div class="kpi-card amber"><div class="kpi-label">Open Exposure</div><div class="kpi-val amber">${fmtCr(m.openExp)}</div><div class="kpi-sub">Pending GRN value</div></div>
+    <div class="kpi-card red"><div class="kpi-label">Overdue Value</div><div class="kpi-val red">${fmtCr(m.overdueVal)}</div><div class="kpi-sub">Financial risk</div></div>
+    <div class="kpi-card purple"><div class="kpi-label">Due Next 7 Days</div><div class="kpi-val" style="color:var(--purple)">${m.due7.length}</div><div class="kpi-sub">${fmtCr(m.due7.reduce((s,d)=>s+d.pendValue,0))}</div></div>
+  `;
+  document.getElementById('data-count').textContent=allData.length;
+}
+
+function renderTrendChart(){
+  const months=[...new Set(allData.map(d=>d.poMonth))].sort();
+  const otdArr=[], overdueArr=[];
+  months.forEach(m=>{
+    const mData=filteredData.filter(d=>d.poMonth===m);
+    if(!mData.length){otdArr.push(null);overdueArr.push(null);return;}
+    const ontime=mData.filter(d=>d.deliveryStatus==='On-Time'||d.orderStatus==='Closed').length;
+    const delayed=mData.filter(d=>d.deliveryStatus==='Delayed'&&d.orderStatus!=='Closed').length;
+    const tot=mData.length;
+    otdArr.push(+(ontime/tot*100).toFixed(1));
+    overdueArr.push(+(delayed/tot*100).toFixed(1));
+  });
+  destroyChart('chart-trend');
+  const ctx=document.getElementById('chart-trend');
+  if(!ctx) return;
+  chartInstances['chart-trend']=new Chart(ctx,{
+    type:'line',
+    data:{labels:months,datasets:[
+      {label:'OTD %',data:otdArr,borderColor:'#34c77b',backgroundColor:'#34c77b20',tension:.4,fill:true,pointRadius:3},
+      {label:'Overdue %',data:overdueArr,borderColor:'#f04f59',backgroundColor:'#f04f5920',tension:.4,fill:true,pointRadius:3}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#8b90a0',font:{size:10}}}},scales:{x:{ticks:{color:'#555b6e',font:{size:9}},grid:{color:'#ffffff08'}},y:{ticks:{color:'#555b6e',font:{size:9}},grid:{color:'#ffffff08'},max:100}}}
+  });
+}
+
+function renderAgeingBars(){
+  const b1=filteredData.filter(d=>d.ageingDays>0&&d.ageingDays<=7);
+  const b2=filteredData.filter(d=>d.ageingDays>7&&d.ageingDays<=15);
+  const b3=filteredData.filter(d=>d.ageingDays>15&&d.ageingDays<=30);
+  const b4=filteredData.filter(d=>d.ageingDays>30);
+  const buckets=[
+    {label:'0–7 days',data:b1,color:'#34c77b'},
+    {label:'8–15 days',data:b2,color:'#f5a623'},
+    {label:'16–30 days',data:b3,color:'#f04f59'},
+    {label:'30+ days',data:b4,color:'#a82d2d'}
+  ];
+  const max=Math.max(...buckets.map(b=>b.data.length))||1;
+  document.getElementById('ageing-total-badge').textContent=`${filteredData.filter(d=>d.ageingDays>0).length} overdue`;
+  document.getElementById('ageing-bars').innerHTML=buckets.map(b=>{
+    const pct=(b.data.length/max*100);
+    const val=fmtCr(b.data.reduce((s,d)=>s+d.pendValue,0));
+    return `<div class="mini-bar-row">
+      <span class="mini-bar-label">${b.label}</span>
+      <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${pct}%;background:${b.color}"><span class="mini-bar-num">${b.data.length}</span></div></div>
+      <span class="mini-bar-val">${val}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderVendorRiskBars(){
+  const vMap={};
+  filteredData.filter(d=>d.deliveryStatus==='Delayed'&&d.orderStatus!=='Closed').forEach(d=>{
+    if(!vMap[d.vendorName]) vMap[d.vendorName]=0;
+    vMap[d.vendorName]+=d.pendValue;
+  });
+  const sorted=Object.entries(vMap).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const max=sorted[0]?sorted[0][1]:1;
+  document.getElementById('vendor-risk-bars').innerHTML=sorted.map((v,i)=>{
+    const pct=(v[1]/max*100);
+    const col=i<3?'#f04f59':i<5?'#f5a623':'#888';
+    return `<div class="mini-bar-row">
+      <span class="mini-bar-label" title="${v[0]}">${v[0].split(' ')[0]} ${v[0].split(' ')[1]||''}</span>
+      <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${pct}%;background:${col}"><span class="mini-bar-num">${fmtL(v[1])}</span></div></div>
+    </div>`;
+  }).join('')||'<div style="color:var(--text3);font-size:11px;padding:8px">No overdue data for current filters</div>';
+}
+
+function renderHeatmap(){
+  const plants=[...new Set(filteredData.map(d=>d.plantName))].sort();
+  const bucketFn=(row)=>{
+    if(row.ageingDays>30) return '30+d';
+    if(row.ageingDays>15) return '16-30d';
+    if(row.ageingDays>7) return '8-15d';
+    if(row.ageingDays>0) return '0-7d';
+    return null;
+  };
+  const cols=['0-7d','8-15d','16-30d','30+d'];
+  const tbl=document.getElementById('heatmap-table');
+  let html=`<thead><tr><th>Plant</th>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>`;
+  plants.forEach(p=>{
+    const pData=filteredData.filter(d=>d.plantName===p&&d.ageingDays>0);
+    html+=`<tr><td class="hm-plant">${p}</td>`;
+    cols.forEach(col=>{
+      const cells=pData.filter(d=>bucketFn(d)===col);
+      const val=cells.reduce((s,d)=>s+d.pendValue,0);
+      const cnt=cells.length;
+      if(!cnt){html+=`<td class="hm-n">—</td>`;return;}
+      let cls=col==='30+d'?'hm-h':col==='16-30d'?'hm-h':col==='8-15d'?'hm-m':'hm-l';
+      html+=`<td class="${cls}">${fmtL(val)}<br><span style="font-size:9px;opacity:.7">${cnt} POs</span></td>`;
+    });
+    html+='</tr>';
+  });
+  html+='</tbody>';
+  tbl.innerHTML=html;
+}
+
+function renderExecTable(){
+  const rows=filteredData.filter(d=>d.orderStatus!=='Closed').sort((a,b)=>b.ageingDays-a.ageingDays).slice(0,50);
+  document.getElementById('exec-table-count').textContent=`${rows.length} POs shown`;
+  document.getElementById('exec-table-footer').textContent=`Showing top 50 of ${filteredData.filter(d=>d.orderStatus!=='Closed').length} open POs, sorted by ageing`;
+  document.getElementById('exec-table-body').innerHTML=rows.map(d=>`
+    <tr class="${d.riskTag==='High'?'row-high':d.riskTag==='Medium'?'row-med':''}">
+      <td class="mono">${d.poNo}</td>
+      <td>${d.vendorName}</td>
+      <td>${d.plantName}</td>
+      <td title="${d.materialDesc}">${d.materialDesc.slice(0,20)}${d.materialDesc.length>20?'…':''}</td>
+      <td>${d.poDeliveryDate}</td>
+      <td class="${d.ageingDays>30?'':''}"><span style="color:${d.ageingDays>30?'var(--red)':d.ageingDays>7?'var(--amber)':'var(--text2)'};font-weight:600">${d.ageingDays}d</span></td>
+      <td style="color:${d.deliveryStatus==='Delayed'?'var(--red)':'var(--text3)'}">${d.deliveryStatus==='Delayed'?Math.abs(d.deliveryDueAgeing)+'d':'—'}</td>
+      <td class="mono">${fmtL(d.pendValue)}</td>
+      <td><span class="status-tag ${d.orderStatus==='Closed'?'status-closed':d.orderStatus==='Partially Open'?'status-partial':'status-open'}">${d.orderStatus}</span></td>
+      <td><span class="risk-tag ${d.riskTag==='High'?'risk-h':d.riskTag==='Medium'?'risk-m':'risk-l'}">${d.riskTag}</span></td>
+    </tr>`).join('');
+}
+
+// ═══════════════════════════════════════════════════
+// RENDER EXPEDITING
+// ═══════════════════════════════════════════════════
+function renderExpediting(){
+  const open=filteredData.filter(d=>d.orderStatus==='Fully Open');
+  const partial=filteredData.filter(d=>d.orderStatus==='Partially Open');
+  const closed=filteredData.filter(d=>d.orderStatus==='Closed');
+  const tot=filteredData.length||1;
+  // Donut
+  document.getElementById('donut-legend').innerHTML=`
+    <div class="leg-row"><div class="leg-dot" style="background:#f5a623"></div><span class="leg-val">${open.length}</span><span class="leg-sub">Fully Open (${(open.length/tot*100).toFixed(0)}%)</span></div>
+    <div class="leg-row"><div class="leg-dot" style="background:#4d9eff"></div><span class="leg-val">${partial.length}</span><span class="leg-sub">Partially Open (${(partial.length/tot*100).toFixed(0)}%)</span></div>
+    <div class="leg-row"><div class="leg-dot" style="background:#34c77b"></div><span class="leg-val">${closed.length}</span><span class="leg-sub">Closed (${(closed.length/tot*100).toFixed(0)}%)</span></div>`;
+  destroyChart('chart-donut');
+  const ctx=document.getElementById('chart-donut');
+  if(ctx) chartInstances['chart-donut']=new Chart(ctx,{type:'doughnut',data:{labels:['Open','Partial','Closed'],datasets:[{data:[open.length,partial.length,closed.length],backgroundColor:['#f5a623','#4d9eff','#34c77b'],borderWidth:0,hoverOffset:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},cutout:'70%'}});
+  // Upcoming
+  const today=new Date();
+  const d7=filteredData.filter(d=>d.orderStatus!=='Closed'&&new Date(d.poDeliveryDate)>=today&&new Date(d.poDeliveryDate)<=addDays(today,7));
+  const d15=filteredData.filter(d=>d.orderStatus!=='Closed'&&new Date(d.poDeliveryDate)>=today&&new Date(d.poDeliveryDate)<=addDays(today,15));
+  document.getElementById('due7').textContent=d7.length;
+  document.getElementById('due7v').textContent=fmtCr(d7.reduce((s,d)=>s+d.pendValue,0));
+  document.getElementById('due15').textContent=d15.length;
+  document.getElementById('due15v').textContent=fmtCr(d15.reduce((s,d)=>s+d.pendValue,0));
+  // Ageing chart
+  destroyChart('chart-ageing');
+  const ag=document.getElementById('chart-ageing');
+  if(ag) chartInstances['chart-ageing']=new Chart(ag,{type:'bar',data:{labels:['0–7d','8–15d','16–30d','30+d'],datasets:[{data:[filteredData.filter(d=>d.ageingDays>0&&d.ageingDays<=7).length,filteredData.filter(d=>d.ageingDays>7&&d.ageingDays<=15).length,filteredData.filter(d=>d.ageingDays>15&&d.ageingDays<=30).length,filteredData.filter(d=>d.ageingDays>30).length],backgroundColor:['#34c77b','#f5a623','#f04f59','#8b0000'],borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#555b6e',font:{size:9}},grid:{display:false}},y:{ticks:{color:'#555b6e',font:{size:9}},grid:{color:'#ffffff08'}}}}});
+  // Table
+  const rows=filteredData.filter(d=>d.orderStatus!=='Closed').sort((a,b)=>b.ageingDays-a.ageingDays).slice(0,60);
+  document.getElementById('exp-count').textContent=`${rows.length} open POs`;
+  document.getElementById('exp-table-body').innerHTML=rows.map(d=>`<tr class="${d.riskTag==='High'?'row-high':d.riskTag==='Medium'?'row-med':''}">
+    <td class="mono">${d.poNo}</td><td>${d.vendorName}</td><td>${d.plantName}</td>
+    <td>${d.materialDesc.slice(0,18)}</td><td>${d.materialGroup}</td><td>${d.buyerName}</td>
+    <td>${d.poDeliveryDate}</td>
+    <td style="color:${d.ageingDays>30?'var(--red)':d.ageingDays>7?'var(--amber)':'var(--green)'};font-weight:600">${d.ageingDays}d</td>
+    <td style="color:${d.deliveryStatus==='Delayed'?'var(--red)':'var(--text3)'}">${d.deliveryStatus==='Delayed'?Math.abs(d.deliveryDueAgeing)+'d':'—'}</td>
+    <td class="mono">${d.pendQty} ${d.uom}</td><td class="mono">${fmtL(d.pendValue)}</td>
+    <td><span class="status-tag ${d.orderStatus==='Partially Open'?'status-partial':'status-open'}">${d.orderStatus}</span></td>
+  </tr>`).join('');
+}
+
+// ═══════════════════════════════════════════════════
+// RENDER VENDOR
+// ═══════════════════════════════════════════════════
+function renderVendor(){
+  const vMap={};
+  filteredData.forEach(d=>{
+    if(!vMap[d.vendorName]) vMap[d.vendorName]={name:d.vendorName,country:d.vendorCountry,total:0,ontime:0,delayed:0,overdueVal:0,delaySum:0};
+    vMap[d.vendorName].total++;
+    if(d.deliveryStatus==='On-Time'||d.orderStatus==='Closed') vMap[d.vendorName].ontime++;
+    else { vMap[d.vendorName].delayed++; vMap[d.vendorName].overdueVal+=d.pendValue; vMap[d.vendorName].delaySum+=d.ageingDays; }
+  });
+  const vendors=Object.values(vMap).filter(v=>v.total>=3);
+  vendors.forEach(v=>{v.otdPct=v.total>0?v.ontime/v.total*100:0; v.avgDelay=v.delayed>0?v.delaySum/v.delayed:0;});
+  const sorted=vendors.sort((a,b)=>b.otdPct-a.otdPct);
+  const top5=sorted.slice(0,5), bot5=sorted.slice(-5).reverse();
+  // KPIs
+  const avgOtd=vendors.length?vendors.reduce((s,v)=>s+v.otdPct,0)/vendors.length:0;
+  const avgDel=vendors.filter(v=>v.delayed>0).reduce((s,v)=>s+v.avgDelay,0)/(vendors.filter(v=>v.delayed>0).length||1);
+  document.getElementById('vendor-kpi-grid').innerHTML=`
+    <div class="kpi-card green"><div class="kpi-label">Avg Vendor OTD %</div><div class="kpi-val green">${avgOtd.toFixed(1)}%</div><div class="kpi-sub">Across ${vendors.length} vendors</div></div>
+    <div class="kpi-card red"><div class="kpi-label">Avg Delay (Days)</div><div class="kpi-val red">${avgDel.toFixed(1)}d</div><div class="kpi-sub">Value-weighted</div></div>
+    <div class="kpi-card blue"><div class="kpi-label">Total Orders</div><div class="kpi-val blue">${filteredData.length}</div><div class="kpi-sub">PO line items</div></div>
+    <div class="kpi-card amber"><div class="kpi-label">Vendors at Risk</div><div class="kpi-val amber">${vendors.filter(v=>v.otdPct<60).length}</div><div class="kpi-sub">OTD &lt; 60%</div></div>`;
+  // Top bars
+  const maxTop=top5[0]?top5[0].otdPct:100;
+  document.getElementById('vendor-top-bars').innerHTML=top5.map(v=>`<div class="mini-bar-row">
+    <span class="mini-bar-label" title="${v.name}">${v.name.split(' ').slice(0,2).join(' ')}</span>
+    <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${v.otdPct/maxTop*100}%;background:#34c77b"><span class="mini-bar-num">${v.otdPct.toFixed(0)}%</span></div></div>
+  </div>`).join('');
+  // Bot bars
+  document.getElementById('vendor-bot-bars').innerHTML=bot5.map(v=>`<div class="mini-bar-row">
+    <span class="mini-bar-label" title="${v.name}">${v.name.split(' ').slice(0,2).join(' ')}</span>
+    <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${v.otdPct}%;background:${v.otdPct<50?'#f04f59':'#f5a623'}"><span class="mini-bar-num">${v.otdPct.toFixed(0)}%</span></div></div>
+  </div>`).join('');
+  // Country bars
+  const cMap={};
+  filteredData.forEach(d=>{
+    if(!cMap[d.vendorCountry]) cMap[d.vendorCountry]={total:0,ontime:0};
+    cMap[d.vendorCountry].total++;
+    if(d.deliveryStatus==='On-Time'||d.orderStatus==='Closed') cMap[d.vendorCountry].ontime++;
+  });
+  const countries=Object.entries(cMap).map(([c,v])=>({c,otd:v.ontime/v.total*100})).sort((a,b)=>b.otd-a.otd);
+  document.getElementById('country-bars').innerHTML=countries.map(c=>`<div class="mini-bar-row">
+    <span class="mini-bar-label">${c.c}</span>
+    <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${c.otd}%;background:${c.otd>80?'#34c77b':c.otd>60?'#f5a623':'#f04f59'}"><span class="mini-bar-num">${c.otd.toFixed(0)}%</span></div></div>
+  </div>`).join('');
+  // Scatter
+  destroyChart('chart-scatter');
+  const sc=document.getElementById('chart-scatter');
+  if(sc) chartInstances['chart-scatter']=new Chart(sc,{type:'scatter',data:{datasets:[{label:'Vendors',data:vendors.map(v=>({x:v.total,y:v.otdPct,vendor:v.name})),backgroundColor:vendors.map(v=>v.otdPct>80?'#34c77b88':v.otdPct>60?'#f5a62388':'#f04f5988'),pointRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.raw.vendor}: ${c.raw.y.toFixed(0)}% OTD, ${c.raw.x} orders`}}},scales:{x:{title:{display:true,text:'Total Orders',color:'#555b6e',font:{size:9}},ticks:{color:'#555b6e',font:{size:9}},grid:{color:'#ffffff08'}},y:{title:{display:true,text:'OTD %',color:'#555b6e',font:{size:9}},ticks:{color:'#555b6e',font:{size:9}},grid:{color:'#ffffff08'},max:100}}}});
+  // Table
+  document.getElementById('vendor-table-body').innerHTML=sorted.map(v=>{
+    const risk=v.otdPct<50?'High':v.otdPct<70?'Medium':'Low';
+    return `<tr class="${risk==='High'?'row-high':risk==='Medium'?'row-med':''}">
+      <td>${v.name}</td><td>${v.country}</td>
+      <td style="color:${v.otdPct>80?'var(--green)':v.otdPct>60?'var(--amber)':'var(--red)'};font-weight:600">${v.otdPct.toFixed(1)}%</td>
+      <td style="color:${v.avgDelay>20?'var(--red)':v.avgDelay>7?'var(--amber)':'var(--text2)'}">${v.avgDelay.toFixed(1)}d</td>
+      <td class="mono">${v.total}</td>
+      <td class="mono">${fmtL(v.overdueVal)}</td>
+      <td><span class="risk-tag ${risk==='High'?'risk-h':risk==='Medium'?'risk-m':'risk-l'}">${risk}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════
+// RENDER FINANCIAL
+// ═══════════════════════════════════════════════════
+function renderFinance(){
+  const totalPO=filteredData.reduce((s,d)=>s+d.poValue,0);
+  const rcvd=filteredData.reduce((s,d)=>s+d.rcvValue,0);
+  const pend=filteredData.reduce((s,d)=>s+d.pendValue,0);
+  const overdue=filteredData.filter(d=>d.deliveryStatus==='Delayed').reduce((s,d)=>s+d.pendValue,0);
+  document.getElementById('fin-kpi-grid').innerHTML=`
+    <div class="kpi-card blue"><div class="kpi-label">Total PO Value</div><div class="kpi-val blue">${fmtCr(totalPO)}</div><div class="kpi-sub">YTD committed</div></div>
+    <div class="kpi-card green"><div class="kpi-label">Received Value</div><div class="kpi-val green">${fmtCr(rcvd)}</div><div class="kpi-sub">${(rcvd/totalPO*100).toFixed(1)}% delivered</div></div>
+    <div class="kpi-card amber"><div class="kpi-label">Pending Value</div><div class="kpi-val amber">${fmtCr(pend)}</div><div class="kpi-sub">${(pend/totalPO*100).toFixed(1)}% outstanding</div></div>
+    <div class="kpi-card red"><div class="kpi-label">Overdue Value</div><div class="kpi-val red">${fmtCr(overdue)}</div><div class="kpi-sub">${(overdue/totalPO*100).toFixed(1)}% overdue</div></div>`;
+  // Stacked chart
+  const months=[...new Set(filteredData.map(d=>d.poMonth))].sort();
+  const rcvArr=months.map(m=>+(filteredData.filter(d=>d.poMonth===m).reduce((s,d)=>s+d.rcvValue,0)/10000000).toFixed(2));
+  const pendArr=months.map(m=>+(filteredData.filter(d=>d.poMonth===m).reduce((s,d)=>s+d.pendValue,0)/10000000).toFixed(2));
+  const ovdArr=months.map(m=>+(filteredData.filter(d=>d.poMonth===m&&d.deliveryStatus==='Delayed').reduce((s,d)=>s+d.pendValue,0)/10000000).toFixed(2));
+  destroyChart('chart-fin-stacked');
+  const cs=document.getElementById('chart-fin-stacked');
+  if(cs) chartInstances['chart-fin-stacked']=new Chart(cs,{type:'bar',data:{labels:months,datasets:[{label:'Received',data:rcvArr,backgroundColor:'#34c77b88',stack:'a'},{label:'Pending',data:pendArr,backgroundColor:'#f5a62388',stack:'a'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#8b90a0',font:{size:10}}}},scales:{x:{ticks:{color:'#555b6e',font:{size:9}},grid:{display:false},stacked:true},y:{ticks:{color:'#555b6e',font:{size:9}},grid:{color:'#ffffff08'},stacked:true}}}});
+  destroyChart('chart-overdue-trend');
+  const ct=document.getElementById('chart-overdue-trend');
+  if(ct) chartInstances['chart-overdue-trend']=new Chart(ct,{type:'line',data:{labels:months,datasets:[{label:'Overdue Value (₹Cr)',data:ovdArr,borderColor:'#f04f59',backgroundColor:'#f04f5920',tension:.4,fill:true,pointRadius:4,pointBackgroundColor:'#f04f59'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#8b90a0',font:{size:10}}}},scales:{x:{ticks:{color:'#555b6e',font:{size:9}},grid:{color:'#ffffff08'}},y:{ticks:{color:'#555b6e',font:{size:9}},grid:{color:'#ffffff08'}}}}});
+  // Capex Opex
+  const cap=filteredData.filter(d=>d.capexOpex==='Capex');
+  const op=filteredData.filter(d=>d.capexOpex==='Opex');
+  const capOntime=cap.filter(d=>d.deliveryStatus==='On-Time'||d.orderStatus==='Closed').length;
+  const opOntime=op.filter(d=>d.deliveryStatus==='On-Time'||d.orderStatus==='Closed').length;
+  const capOtd=cap.length?capOntime/cap.length*100:0;
+  const opOtd=op.length?opOntime/op.length*100:0;
+  const capOvd=cap.filter(d=>d.deliveryStatus==='Delayed').reduce((s,d)=>s+d.pendValue,0);
+  const opOvd=op.filter(d=>d.deliveryStatus==='Delayed').reduce((s,d)=>s+d.pendValue,0);
+  const maxO=Math.max(capOvd,opOvd)||1;
+  document.getElementById('capex-bars').innerHTML=`
+    <div style="margin-bottom:10px;font-size:11px;color:var(--text3)">OTD %</div>
+    <div class="mini-bar-row"><span class="mini-bar-label">Capex OTD</span><div class="mini-bar-track"><div class="mini-bar-fill" style="width:${capOtd}%;background:var(--purple)"><span class="mini-bar-num">${capOtd.toFixed(0)}%</span></div></div></div>
+    <div class="mini-bar-row"><span class="mini-bar-label">Opex OTD</span><div class="mini-bar-track"><div class="mini-bar-fill" style="width:${opOtd}%;background:var(--green)"><span class="mini-bar-num">${opOtd.toFixed(0)}%</span></div></div></div>
+    <div style="margin:10px 0 6px;font-size:11px;color:var(--text3)">Overdue Value</div>
+    <div class="mini-bar-row"><span class="mini-bar-label">Capex Overdue</span><div class="mini-bar-track"><div class="mini-bar-fill" style="width:${capOvd/maxO*100}%;background:var(--red)"><span class="mini-bar-num">${fmtL(capOvd)}</span></div></div></div>
+    <div class="mini-bar-row"><span class="mini-bar-label">Opex Overdue</span><div class="mini-bar-track"><div class="mini-bar-fill" style="width:${opOvd/maxO*100}%;background:var(--amber)"><span class="mini-bar-num">${fmtL(opOvd)}</span></div></div></div>`;
+  // High value table
+  const hvRows=filteredData.filter(d=>d.deliveryStatus==='Delayed').sort((a,b)=>b.pendValue-a.pendValue).slice(0,8);
+  document.getElementById('fin-table-body').innerHTML=hvRows.map(d=>`<tr>
+    <td class="mono">${d.poNo}</td><td>${d.vendorName.split(' ').slice(0,2).join(' ')}</td>
+    <td>${d.materialGroup}</td>
+    <td style="color:var(--red);font-weight:600">${Math.abs(d.deliveryDueAgeing)}d</td>
+    <td class="mono">${fmtL(d.pendValue)}</td>
+    <td><span class="status-tag ${d.capexOpex==='Capex'?'status-partial':'status-open'}">${d.capexOpex}</span></td>
+  </tr>`).join('');
+}
+
+// ═══════════════════════════════════════════════════
+// RENDER ACTION
+// ═══════════════════════════════════════════════════
+function renderAction(){
+  const high=filteredData.filter(d=>d.riskTag==='High');
+  const med=filteredData.filter(d=>d.riskTag==='Medium');
+  const low=filteredData.filter(d=>d.riskTag==='Low');
+  document.getElementById('action-kpi-row').innerHTML=`
+    <div class="kpi-card red" style="border-left:3px solid var(--red);border-radius:0 var(--radius) var(--radius) 0">
+      <div class="kpi-label">High Risk POs</div><div class="kpi-val red">${high.length}</div>
+      <div class="kpi-sub">${fmtCr(high.reduce((s,d)=>s+d.pendValue,0))} · Immediate action</div></div>
+    <div class="kpi-card amber" style="border-left:3px solid var(--amber);border-radius:0 var(--radius) var(--radius) 0">
+      <div class="kpi-label">Medium Risk POs</div><div class="kpi-val amber">${med.length}</div>
+      <div class="kpi-sub">${fmtCr(med.reduce((s,d)=>s+d.pendValue,0))} · Follow up needed</div></div>
+    <div class="kpi-card green" style="border-left:3px solid var(--green);border-radius:0 var(--radius) var(--radius) 0">
+      <div class="kpi-label">Low Risk POs</div><div class="kpi-val green">${low.length}</div>
+      <div class="kpi-sub">${fmtCr(low.reduce((s,d)=>s+d.pendValue,0))} · Monitor weekly</div></div>`;
+  const rows=filteredData.filter(d=>d.orderStatus!=='Closed').sort((a,b)=>{
+    const r={'High':0,'Medium':1,'Low':2};
+    return (r[a.riskTag]-r[b.riskTag])||b.ageingDays-a.ageingDays;
+  });
+  document.getElementById('action-count').textContent=`${rows.length} open POs`;
+  document.getElementById('action-footer').textContent=`${rows.length} open POs · Sorted by risk level then ageing`;
+  const actionLabel={High:'🚨 Escalate',Medium:'📞 Follow Up',Low:'👁 Monitor'};
+  document.getElementById('action-table-body').innerHTML=rows.map(d=>`<tr class="${d.riskTag==='High'?'row-high':d.riskTag==='Medium'?'row-med':''}">
+    <td class="mono">${d.poNo}</td><td>${d.vendorName}</td><td>${d.plantName}</td>
+    <td title="${d.materialDesc}">${d.materialDesc.slice(0,16)}…</td>
+    <td>${d.materialGroup}</td><td>${d.buyerName}</td><td>${d.hodName}</td>
+    <td>${d.poDeliveryDate}</td>
+    <td style="color:${d.ageingDays>30?'var(--red)':d.ageingDays>7?'var(--amber)':'var(--green)'};font-weight:600">${d.ageingDays}d</td>
+    <td style="color:${d.deliveryStatus==='Delayed'?'var(--red)':'var(--text3)'}">${d.deliveryStatus==='Delayed'?Math.abs(d.deliveryDueAgeing)+'d':'—'}</td>
+    <td class="mono">${d.pendQty} ${d.uom}</td>
+    <td class="mono">${fmtL(d.pendValue)}</td>
+    <td><span class="risk-tag ${d.riskTag==='High'?'risk-h':d.riskTag==='Medium'?'risk-m':'risk-l'}">${d.riskTag}</span></td>
+    <td style="font-size:11px;color:var(--blue);cursor:pointer">${actionLabel[d.riskTag]||'Monitor'}</td>
+  </tr>`).join('');
+}
+
+// ═══════════════════════════════════════════════════
+// RENDER MoM
+// ═══════════════════════════════════════════════════
+function renderMoM(){
+  const months=[...new Set(allData.map(d=>d.poMonth))].sort();
+  const mStats=months.map(m=>{
+    const md=filteredData.filter(d=>d.poMonth===m);
+    const tot=md.length;
+    const ontime=md.filter(d=>d.deliveryStatus==='On-Time'||d.orderStatus==='Closed').length;
+    const delayed=md.filter(d=>d.deliveryStatus==='Delayed').length;
+    const otd=tot?ontime/tot*100:0;
+    const ovdPct=tot?delayed/tot*100:0;
+    const openVal=md.reduce((s,d)=>s+d.pendValue,0);
+    const ovdVal=md.filter(d=>d.deliveryStatus==='Delayed').reduce((s,d)=>s+d.pendValue,0);
+    const delayedPOs=md.filter(d=>d.deliveryStatus==='Delayed'&&d.ageingDays>0);
+    const avgDelay=delayedPOs.length?delayedPOs.reduce((s,d)=>s+d.ageingDays,0)/delayedPOs.length:0;
+    return {m,tot,otd,ovdPct,openVal,ovdVal,avgDelay};
+  });
+  const maxOtd=100, maxOvd=Math.max(...mStats.map(s=>s.ovdVal))||1;
+  document.getElementById('mom-otd-bars').innerHTML=mStats.map(s=>`<div class="mini-bar-row">
+    <span class="mini-bar-label">${s.m}</span>
+    <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${s.otd}%;background:${s.otd>80?'#34c77b':s.otd>60?'#f5a623':'#f04f59'}"><span class="mini-bar-num">${s.otd.toFixed(0)}%</span></div></div>
+    <span class="mini-bar-val">${s.tot} POs</span>
+  </div>`).join('');
+  document.getElementById('mom-overdue-bars').innerHTML=mStats.map(s=>`<div class="mini-bar-row">
+    <span class="mini-bar-label">${s.m}</span>
+    <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${s.ovdVal/maxOvd*100}%;background:#f04f59"><span class="mini-bar-num">${fmtCr(s.ovdVal)}</span></div></div>
+  </div>`).join('');
+  // Vendor MoM
+  const topVendors=[...new Set(allData.map(d=>d.vendorName))].slice(0,5);
+  const vendorColors=['#34c77b','#4d9eff','#f5a623','#9b6dff','#f04f59'];
+  destroyChart('chart-mom-vendor');
+  const cv=document.getElementById('chart-mom-vendor');
+  if(cv) chartInstances['chart-mom-vendor']=new Chart(cv,{type:'line',data:{labels:months,datasets:topVendors.map((vn,i)=>({label:vn.split(' ').slice(0,2).join(' '),data:months.map(m=>{const md=filteredData.filter(d=>d.poMonth===m&&d.vendorName===vn);return md.length?+(md.filter(d=>d.deliveryStatus==='On-Time'||d.orderStatus==='Closed').length/md.length*100).toFixed(0):null;}),borderColor:vendorColors[i],tension:.4,pointRadius:3,fill:false}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#8b90a0',font:{size:9}}}},scales:{x:{ticks:{color:'#555b6e',font:{size:9}},grid:{color:'#ffffff08'}},y:{ticks:{color:'#555b6e',font:{size:9}},grid:{color:'#ffffff08'},max:100}}}});
+  // Plant MoM
+  const topPlants=[...new Set(allData.map(d=>d.plantName))];
+  destroyChart('chart-mom-plant');
+  const cp=document.getElementById('chart-mom-plant');
+  if(cp) chartInstances['chart-mom-plant']=new Chart(cp,{type:'bar',data:{labels:months,datasets:topPlants.map((pn,i)=>({label:pn,data:months.map(m=>+(filteredData.filter(d=>d.poMonth===m&&d.plantName===pn&&d.deliveryStatus==='Delayed').reduce((s,d)=>s+d.pendValue,0)/10000000).toFixed(2)),backgroundColor:vendorColors[i%5]+'88',stack:'p'}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#8b90a0',font:{size:9}}}},scales:{x:{ticks:{color:'#555b6e',font:{size:9}},grid:{display:false},stacked:true},y:{ticks:{color:'#555b6e',font:{size:9}},grid:{color:'#ffffff08'},stacked:true}}}});
+  // Table
+  const prevOtd=mStats.length>1?mStats[mStats.length-2].otd:null;
+  document.getElementById('mom-table-body').innerHTML=mStats.map((s,i)=>{
+    const trend=i>0?(s.otd>mStats[i-1].otd?'▲':'▼'):'—';
+    const trendColor=i>0?(s.otd>mStats[i-1].otd?'var(--green)':'var(--red)'):'var(--text3)';
+    return `<tr>
+      <td style="font-weight:600;color:var(--text)">${s.m}</td>
+      <td class="mono">${s.tot}</td>
+      <td style="color:${s.otd>80?'var(--green)':s.otd>60?'var(--amber)':'var(--red)'};font-weight:600">${s.otd.toFixed(1)}%</td>
+      <td style="color:${s.ovdPct<20?'var(--green)':s.ovdPct<40?'var(--amber)':'var(--red)'}">${s.ovdPct.toFixed(1)}%</td>
+      <td class="mono">${fmtCr(s.openVal)}</td>
+      <td class="mono" style="color:var(--red)">${fmtCr(s.ovdVal)}</td>
+      <td class="mono">${s.avgDelay.toFixed(1)}d</td>
+      <td style="color:${trendColor};font-weight:600">${trend}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════
+// PAGE NAVIGATION
+// ═══════════════════════════════════════════════════
+function showPage(p){
+  document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.page-tab').forEach(el=>el.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  document.getElementById('nav-'+p).classList.add('active');
+  document.getElementById('tab-'+p).classList.add('active');
+  renderPageContent(p);
+}
+function renderPageContent(p){
+  if(p==='exec'){renderKPIs();renderTrendChart();renderAgeingBars();renderVendorRiskBars();renderHeatmap();renderExecTable();}
+  else if(p==='expedite') renderExpediting();
+  else if(p==='vendor') renderVendor();
+  else if(p==='finance') renderFinance();
+  else if(p==='action') renderAction();
+  else if(p==='mom') renderMoM();
+}
+function renderAll(){
+  const active=document.querySelector('.page.active');
+  if(active) renderPageContent(active.id.replace('page-',''));
+}
+
+// ═══════════════════════════════════════════════════
+// CHART DESTROY HELPER
+// ═══════════════════════════════════════════════════
+function destroyChart(id){
+  if(chartInstances[id]){chartInstances[id].destroy();delete chartInstances[id];}
+}
+
+// ═══════════════════════════════════════════════════
+// TABLE SORT
+// ═══════════════════════════════════════════════════
+const sortState={};
+function sortTable(tblId,colIdx){
+  const tbl=document.getElementById(tblId);
+  const tbody=tbl.querySelector('tbody');
+  const rows=Array.from(tbody.querySelectorAll('tr'));
+  const key=tblId+'_'+colIdx;
+  sortState[key]=!(sortState[key]);
+  rows.sort((a,b)=>{
+    const at=a.cells[colIdx]?.textContent.trim()||'';
+    const bt=b.cells[colIdx]?.textContent.trim()||'';
+    const an=parseFloat(at.replace(/[₹,LCr]/g,''));
+    const bn=parseFloat(bt.replace(/[₹,LCr]/g,''));
+    if(!isNaN(an)&&!isNaN(bn)) return sortState[key]?an-bn:bn-an;
+    return sortState[key]?at.localeCompare(bt):bt.localeCompare(at);
+  });
+  rows.forEach(r=>tbody.appendChild(r));
+}
+
+// ═══════════════════════════════════════════════════
+// UPLOAD
+// ═══════════════════════════════════════════════════
+function openUpload(){document.getElementById('upload-overlay').classList.add('open');}
+function closeUpload(){document.getElementById('upload-overlay').classList.remove('open');}
+function handleDrop(e){
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.remove('drag');
+  handleFiles(e.dataTransfer.files);
+}
+function handleFiles(files){
+  Array.from(files).forEach(file=>{
+    Papa.parse(file,{header:true,skipEmptyLines:true,complete:(r)=>{
+      uploadedFiles.push({name:file.name,rows:r.data,count:r.data.length});
+      updateFileList();
+    }});
+  });
+}
+function updateFileList(){
+  document.getElementById('uploaded-files-list').innerHTML=uploadedFiles.map((f,i)=>`
+    <div class="file-item">
+      <span class="file-name">📄 ${f.name}</span>
+      <span class="file-rows">${f.count.toLocaleString()} rows</span>
+    </div>`).join('');
+}
+function loadUploadedData(){
+  if(!uploadedFiles.length){closeUpload();return;}
+  const combined=[];
+  uploadedFiles.forEach(f=>{
+    f.rows.forEach(row=>{
+      const d=normalizeRow(row);
+      if(d) combined.push(d);
+    });
+  });
+  if(combined.length>0){
+    allData=[...combined,...allData.slice(0,Math.max(0,500-combined.length))];
+    filteredData=[...allData];
+    populateFilters();
+    renderAll();
+    document.getElementById('data-status').innerHTML=`Data loaded · <span id="data-count">${allData.length}</span> POs`;
+  }
+  closeUpload();
+}
+function normalizeRow(row){
+  try{
+    const k=(s)=>row[s]||row[s.toLowerCase()]||row[s.replace(/ /g,'_')]||'';
+    const pv=parseFloat(k('PO Value')||k('poValue')||0);
+    const rv=parseFloat(k('Received Value')||k('rcvValue')||0);
+    const pend=pv-rv;
+    const ageStr=k('Delivery Due Ageing')||k('deliveryDueAgeing')||'0';
+    const age=parseFloat(ageStr)||0;
+    const status=k('Order Status')||k('orderStatus')||'Fully Open';
+    const delStatus=k('Delivery Status')||k('deliveryStatus')||(age<0&&status!=='Closed'?'Delayed':'On-Time');
+    const agingDays=delStatus==='Delayed'?Math.abs(age):0;
+    let risk='Low';
+    if(agingDays>30||pend>2000000) risk='High';
+    else if(agingDays>7||pend>500000) risk='Medium';
+    return {
+      poNo:k('PO No')||k('poNo'),poDate:k('PO Date')||k('poDate'),poDeliveryDate:k('PO Delivery Date')||k('poDeliveryDate'),
+      materialDesc:k('Material Description')||k('materialDesc'),materialGroup:k('Material Group')||k('materialGroup')||'General',
+      orderQty:parseFloat(k('Order Quantity')||1),uom:k('UOM')||'EA',unitPrice:parseFloat(k('Unit Price')||0),poValue:pv,
+      rcvQty:parseFloat(k('Received Quantity')||0),rcvValue:rv,pendQty:parseFloat(k('Pending Quantity')||0),pendValue:pend<0?0:pend,
+      orderStatus:status,grnMonth:k('GRN Month')||'—',poMonth:k('PO Month')||'—',
+      vendorName:k('Vendor Name')||k('vendorName')||'Unknown Vendor',vendorCode:k('Vendor Code')||'V000',vendorCountry:k('Vendor Country')||'India',
+      plantName:k('Plant / Location Name')||k('Plant')||k('plantName')||'Plant',plantCode:k('Plant Code')||'P00',
+      buyerName:k('Buyer Name')||k('buyerName')||'Buyer',hodName:k('HOD Name')||k('hodName')||'HOD',
+      deliveryDueAgeing:age,deliveryStatus:delStatus,ageingDays:agingDays,
+      capexOpex:k('materialGroup')==='Capex Equipment'||k('Material Group')==='Capex Equipment'?'Capex':'Opex',
+      riskTag:risk
+    };
+  }catch(e){return null;}
+}
+
+// ═══════════════════════════════════════════════════
+// AI PANEL
+// ═══════════════════════════════════════════════════
+function openAI(){document.getElementById('ai-overlay').classList.add('open');}
+function closeAI(){document.getElementById('ai-overlay').classList.remove('open');}
+function askAI(q){
+  document.getElementById('ai-input').value=q;
+  sendAI();
+}
+function sendAI(){
+  const inp=document.getElementById('ai-input');
+  const q=inp.value.trim();
+  if(!q) return;
+  addMsg(q,'user');
+  inp.value='';
+  setTimeout(()=>{addMsg(analyzeQuery(q),'bot');},500);
+}
+function addMsg(text,role){
+  const msgs=document.getElementById('ai-messages');
+  const div=document.createElement('div');
+  div.className=`ai-msg ${role}`;
+  div.innerHTML=text;
+  msgs.appendChild(div);
+  msgs.scrollTop=msgs.scrollHeight;
+}
+function analyzeQuery(q){
+  const lq=q.toLowerCase();
+  const d=filteredData;
+  if(lq.includes('highest delay')||lq.includes('worst vendor')||lq.includes('most delay')){
+    const vMap={};
+    d.filter(r=>r.deliveryStatus==='Delayed').forEach(r=>{if(!vMap[r.vendorName])vMap[r.vendorName]=0;vMap[r.vendorName]+=r.ageingDays;});
+    const sorted=Object.entries(vMap).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    if(!sorted.length) return 'No delayed vendors found in current filter set.';
+    return `<strong>Top vendors by total delay days:</strong><br>${sorted.map((v,i)=>`${i+1}. ${v[0]}: <strong>${v[1]}d</strong> total delay`).join('<br>')}`;
+  }
+  if(lq.includes('overdue')&&lq.includes('plant')){
+    const pMap={};
+    d.filter(r=>r.deliveryStatus==='Delayed').forEach(r=>{if(!pMap[r.plantName])pMap[r.plantName]=0;pMap[r.plantName]+=r.pendValue;});
+    const sorted=Object.entries(pMap).sort((a,b)=>b[1]-a[1]);
+    if(!sorted.length) return 'No overdue data found for current filters.';
+    return `<strong>Overdue value by plant:</strong><br>${sorted.map(p=>`• ${p[0]}: <strong>${fmtCr(p[1])}</strong>`).join('<br>')}`;
+  }
+  if(lq.includes('top 5')&&(lq.includes('risk')||lq.includes('risky'))){
+    const top=d.filter(r=>r.riskTag==='High'&&r.orderStatus!=='Closed').sort((a,b)=>b.pendValue-a.pendValue).slice(0,5);
+    if(!top.length) return 'No high-risk POs found in current filters.';
+    return `<strong>Top 5 High-Risk POs:</strong><br>${top.map(r=>`• ${r.poNo} | ${r.vendorName.split(' ')[0]} | ${fmtL(r.pendValue)} | ${r.ageingDays}d aged`).join('<br>')}`;
+  }
+  if(lq.includes('otd')||lq.includes('on-time')||lq.includes('performance')){
+    const m=getMetrics(d);
+    return `<strong>OTD Performance Summary:</strong><br>• On-Time Delivery: <strong style="color:#34c77b">${m.otdPct.toFixed(1)}%</strong><br>• Overdue: <strong style="color:#f04f59">${m.overduePct.toFixed(1)}%</strong><br>• Total Open POs: <strong>${m.open.length}</strong><br>• Open Exposure: <strong>${fmtCr(m.openExp)}</strong><br>• Overdue Value: <strong style="color:#f04f59">${fmtCr(m.overdueVal)}</strong>`;
+  }
+  if(lq.includes('material group')||lq.includes('category')){
+    const mgMap={};
+    d.filter(r=>r.deliveryStatus==='Delayed').forEach(r=>{if(!mgMap[r.materialGroup])mgMap[r.materialGroup]=0;mgMap[r.materialGroup]+=r.pendValue;});
+    const sorted=Object.entries(mgMap).sort((a,b)=>b[1]-a[1]);
+    if(!sorted.length) return 'No delayed material groups found.';
+    return `<strong>Material groups by overdue value:</strong><br>${sorted.map(mg=>`• ${mg[0]}: <strong>${fmtCr(mg[1])}</strong>`).join('<br>')}`;
+  }
+  if(lq.includes('due')||lq.includes('upcoming')){
+    const today=new Date();
+    const d7=d.filter(r=>r.orderStatus!=='Closed'&&new Date(r.poDeliveryDate)>=today&&new Date(r.poDeliveryDate)<=addDays(today,7));
+    const d15=d.filter(r=>r.orderStatus!=='Closed'&&new Date(r.poDeliveryDate)>=today&&new Date(r.poDeliveryDate)<=addDays(today,15));
+    return `<strong>Upcoming due orders:</strong><br>• Next 7 days: <strong>${d7.length} POs</strong> — ${fmtCr(d7.reduce((s,r)=>s+r.pendValue,0))}<br>• Next 15 days: <strong>${d15.length} POs</strong> — ${fmtCr(d15.reduce((s,r)=>s+r.pendValue,0))}`;
+  }
+  // Default
+  const m=getMetrics(d);
+  return `I found <strong>${d.length} POs</strong> in the current view. OTD is <strong style="color:#34c77b">${m.otdPct.toFixed(1)}%</strong> with overdue exposure of <strong style="color:#f04f59">${fmtCr(m.overdueVal)}</strong>. Try asking about specific vendors, plants, risk levels, or upcoming orders!`;
+}
+
+// ═══════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded',()=>{
+  allData=generateMockData(300);
+  filteredData=[...allData];
+  populateFilters();
+  renderPageContent('exec');
+  document.getElementById('data-count').textContent=allData.length;
+  // Close overlays on outside click
+  document.getElementById('upload-overlay').addEventListener('click',e=>{if(e.target===document.getElementById('upload-overlay'))closeUpload();});
+  document.getElementById('ai-overlay').addEventListener('click',e=>{if(e.target===document.getElementById('ai-overlay'))closeAI();});
+});
+</script>
+</body>
+</html>
